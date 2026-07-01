@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Math Universe | Кабінет учня</title>
+    <style>
+        /* 1. БАЗОВІ НАЛАШТУВАННЯ (Як ми обговорювали: border-box для правильних розмірів) */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: #f0f8ff; /* Світло-блакитний, приємний для дітей фон */
+            color: #333;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 40px 20px;
+        }
+
+        /* 2. СТИЛІ ШАПКИ ТА КОНТЕЙНЕРА */
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            color: #2563eb; /* Яскраво-синій акцент */
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+
+        .score-board {
+            font-size: 20px;
+            font-weight: bold;
+            background-color: #fff;
+            padding: 10px 20px;
+            border-radius: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            color: #16a34a; /* Зелений колір для балів */
+        }
+
+        /* 3. КАРТКА ІЗ ЗАВДАННЯМ */
+        .quiz-container {
+            background-color: #ffffff;
+            width: 100%;
+            max-width: 500px;
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+            text-align: center;
+        }
+
+        .question {
+            font-size: 28px;
+            font-weight: bold;
+            margin-bottom: 25px;
+        }
+
+        /* 4. СІТКА КНОПОК (Grid) */
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr; /* Дві колонки однакової ширини */
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .option-btn {
+            background-color: #eff6ff;
+            border: 2px solid #bfdbfe;
+            color: #1e40af;
+            font-size: 20px;
+            font-weight: bold;
+            padding: 15px;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .option-btn:hover {
+            background-color: #bfdbfe;
+            transform: translateY(-2px);
+        }
+
+        /* Класи для правильної/неправильної відповіді (додаються через JS) */
+        .correct { background-color: #bbf7d0; border-color: #4ade80; color: #166534; }
+        .wrong { background-color: #fecaca; border-color: #f87171; color: #991b1b; }
+        
+        .feedback {
+            font-size: 18px;
+            font-weight: bold;
+            min-height: 27px; /* Щоб блок не стрибав, коли з'являється текст */
+            margin-bottom: 15px;
+        }
+        
+        #next-btn {
+            display: none; /* Ховаємо кнопку, поки не дадуть відповідь */
+            background-color: #2563eb;
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            font-size: 18px;
+            border-radius: 8px;
+            cursor: pointer;
+            width: 100%;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Math Universe 🚀</h1>
+        <div class="score-board">Твої бали: <span id="score">0</span></div>
+    </header>
+
+    <main class="quiz-container">
+        <div class="question" id="question-text">Завантаження...</div>
+        
+        <div class="options-grid" id="options-container">
+            </div>
+
+        <div class="feedback" id="feedback-text"></div>
+        <button id="next-btn" onclick="nextQuestion()">Наступне питання ➔</button>
+    </main>
+
+    <script>
+        // 1. БАЗА ДАНИХ (Масив об'єктів із завданнями)
+        const quizData = [
+            { question: "Скільки буде 7 × 8?", options: ["54", "56", "62", "48"], answer: "56" },
+            { question: "Знайди x: 2x = 10", options: ["2", "4", "5", "8"], answer: "5" },
+            { question: "Чому дорівнює √81?", options: ["7", "8", "9", "10"], answer: "9" }
+        ];
+
+        // 2. СТАН ДОДАТКУ (Змінні, які запам'ятовують поточну ситуацію)
+        let currentQuestionIndex = 0;
+        let score = 0;
+
+        // 3. ДОСТУП ДО ЕЛЕМЕНТІВ HTML (DOM)
+        const questionEl = document.getElementById("question-text");
+        const optionsContainer = document.getElementById("options-container");
+        const feedbackEl = document.getElementById("feedback-text");
+        const nextBtn = document.getElementById("next-btn");
+        const scoreEl = document.getElementById("score");
+
+        // 4. ФУНКЦІЯ: Відображення питання
+        function loadQuestion() {
+            // Очищаємо попередні дані
+            optionsContainer.innerHTML = "";
+            feedbackEl.textContent = "";
+            nextBtn.style.display = "none";
+
+            // Беремо поточне питання з масиву
+            const currentQuiz = quizData[currentQuestionIndex];
+            questionEl.textContent = currentQuiz.question;
+
+            // Створюємо кнопки для варіантів відповідей
+            currentQuiz.options.forEach(option => {
+                const button = document.createElement("button");
+                button.textContent = option;
+                button.classList.add("option-btn");
+                // Вішаємо прослуховувач подій: при кліку перевіряємо відповідь
+                button.addEventListener("click", () => checkAnswer(button, option, currentQuiz.answer));
+                optionsContainer.appendChild(button);
+            });
+        }
+
+        // 5. ФУНКЦІЯ: Перевірка відповіді
+        function checkAnswer(selectedButton, selectedAnswer, correctAnswer) {
+            // Блокуємо всі кнопки, щоб не можна було клікати двічі
+            const allButtons = document.querySelectorAll(".option-btn");
+            allButtons.forEach(btn => btn.style.pointerEvents = "none");
+
+            if (selectedAnswer === correctAnswer) {
+                selectedButton.classList.add("correct");
+                feedbackEl.textContent = "✅ Правильно! Молодець!";
+                feedbackEl.style.color = "#16a34a";
+                score += 10; // Додаємо 10 балів за правильну відповідь
+                scoreEl.textContent = score; // Оновлюємо рахунок на екрані
+            } else {
+                selectedButton.classList.add("wrong");
+                feedbackEl.textContent = "❌ Помилочка. Правильна відповідь: " + correctAnswer;
+                feedbackEl.style.color = "#dc2626";
+            }
+
+            // Показуємо кнопку "Наступне питання"
+            nextBtn.style.display = "block";
+        }
+
+        // 6. ФУНКЦІЯ: Перехід до наступного питання
+        function nextQuestion() {
+            currentQuestionIndex++;
+
+            if (currentQuestionIndex < quizData.length) {
+                loadQuestion(); // Завантажуємо наступне
+            } else {
+                // Якщо питання закінчилися
+                questionEl.textContent = "🎉 Тест завершено!";
+                optionsContainer.innerHTML = "";
+                nextBtn.style.display = "none";
+                feedbackEl.textContent = `Твій фінальний результат: ${score} балів.`;
+                feedbackEl.style.color = "#2563eb";
+            }
+        }
+
+        // ЗАПУСК ДОДАТКУ (Викликаємо функцію при завантаженні сторінки)
+        loadQuestion();
+    </script>
+</body>
+</html>
